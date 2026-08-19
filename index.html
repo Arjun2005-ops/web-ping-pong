@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HAND PONG – 1P vs AI & 2 Players Fullscreen Arcade</title>
+  <meta name="description" content="Fullscreen Horizontal Hand Pong game with 1 Player vs Computer and 2 Players Hand Tracking modes." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════════════════════
+       LOADING SCREEN
+  ═══════════════════════════════════════════════════════ -->
+  <div id="loadingScreen">
+    <div class="loading-logo">
+      <div class="logo-glow">HAND PONG</div>
+      <p class="logo-sub">1 PLAYER (VS AI) & 2 PLAYERS (1V1)</p>
+      <div class="loading-bar-wrap">
+        <div class="loading-bar" id="loadingBar"></div>
+      </div>
+      <p class="loading-text" id="loadingText">Initializing Camera & Dual Hand Tracker...</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       FULLSCREEN HORIZONTAL ARENA
+  ═══════════════════════════════════════════════════════ -->
+  <div id="app" class="hidden">
+
+    <!-- ── Main Fullscreen Arena ─────────────────────── -->
+    <main id="arena">
+      <!-- Webcam Feed -->
+      <video id="webcam" autoplay playsinline muted></video>
+
+      <!-- Hand Landmark Overlay Canvas -->
+      <canvas id="handCanvas"></canvas>
+
+      <!-- Main Game Canvas -->
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Cyberpunk Visual Effects -->
+      <div class="arena-border-top"></div>
+      <div class="arena-border-bottom"></div>
+      <div class="arena-scanlines"></div>
+      <div class="player-goal-glow"></div>
+      <div class="ai-goal-glow"></div>
+    </main>
+
+    <!-- ── Floating Top HUD ───────────────────────────── -->
+    <header id="floatingHud">
+      <!-- Left Side: Player 1 Info -->
+      <div class="hud-box hud-left glass-panel">
+        <div class="hud-tag">
+          <span class="player-badge p1-badge">P1 (CYAN)</span>
+          <span class="hud-label" id="p1ScoreLabel">SCORE</span>
+        </div>
+        <div class="hud-value" id="scoreDisplay">0</div>
+        <div class="hud-sub" id="p1SubDisplay">BEST: <span id="bestDisplay">0</span></div>
+      </div>
+
+      <!-- Center: Title, Mode Selector & Combo -->
+      <div class="hud-center">
+        <h1 class="game-title neon-text">HAND PONG</h1>
+        
+        <!-- Game Mode Selector -->
+        <div class="mode-selector-wrap glass-panel" id="modeSelector">
+          <button class="mode-btn active" data-mode="1p" id="btnMode1P">
+            🤖 1 PLAYER (VS AI)
+          </button>
+          <button class="mode-btn" data-mode="2p" id="btnMode2P">
+            👥 2 PLAYERS (1V1)
+          </button>
+        </div>
+
+        <p class="game-subtitle" id="gameSubtitle">MOVE HAND UP & DOWN TO CONTROL PADDLE</p>
+        
+        <div class="combo-display hidden" id="comboDisplay">
+          <span class="combo-label">COMBO</span>
+          <span class="combo-count" id="comboCount">x1</span>
+        </div>
+      </div>
+
+      <!-- Right Side: Player 2 / AI Info -->
+      <div class="hud-box hud-right glass-panel">
+        <div class="hud-tag hud-right-tag">
+          <span class="player-badge p2-badge" id="p2Badge">AI BOT</span>
+          <span class="hud-label" id="p2ScoreLabel">LIVES</span>
+        </div>
+        <div class="hud-stat-row" id="livesRow">
+          <div class="lives-hearts" id="livesHearts">
+            <span class="heart active">♥</span>
+            <span class="heart active">♥</span>
+            <span class="heart active">♥</span>
+          </div>
+        </div>
+        <div class="hud-value p2-score hidden" id="p2ScoreDisplay">0</div>
+        
+        <div class="hud-stat-row mt-2">
+          <span class="hud-icon">⚡</span>
+          <span class="hud-label">SPEED</span>
+          <div class="speed-bar-wrap">
+            <div class="speed-bar" id="speedBar"></div>
+          </div>
+          <span class="hud-value-sm" id="timeDisplay">00:00</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ── Floating Side Controls & Info ─────────────── -->
+    <div id="sideControls">
+      <!-- Toggle button for Instructions drawer -->
+      <button class="icon-toggle-btn" id="btnToggleHelp" title="How to play & settings">
+        <span>❓</span>
+      </button>
+      
+      <!-- Hand Status Badge -->
+      <div class="floating-hand-status glass-panel" id="handStatus">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">Tracking...</span>
+      </div>
+    </div>
+
+    <!-- ── Collapsible Info Drawer ────────────────────── -->
+    <aside id="infoDrawer" class="glass-panel drawer-closed">
+      <div class="drawer-header">
+        <h2 class="panel-title">GAME SETTINGS & RULES</h2>
+        <button class="drawer-close-btn" id="btnCloseDrawer">✕</button>
+      </div>
+
+      <div class="rules-section">
+        <h3 class="rules-heading">🤖 1 PLAYER MODE:</h3>
+        <ul class="instruction-list">
+          <li>🖐️ Show 1 hand to control <strong>P1 (Left Paddle)</strong></li>
+          <li>⌨️ Or use <kbd>W</kbd> / <kbd>S</kbd> keys</li>
+          <li>🎯 Defend your goal and score against the AI</li>
+        </ul>
+      </div>
+
+      <div class="rules-section mt-2">
+        <h3 class="rules-heading">👥 2 PLAYERS (1V1) MODE:</h3>
+        <ul class="instruction-list">
+          <li>🖐️ <strong>Player 1</strong>: Hand on Left side of camera (or <kbd>W</kbd>/<kbd>S</kbd>)</li>
+          <li>🖐️ <strong>Player 2</strong>: Hand on Right side of camera (or <kbd>↑</kbd>/<kbd>↓</kbd> Arrows)</li>
+          <li>🏆 First player to reach <strong>7 points</strong> wins the match!</li>
+        </ul>
+      </div>
+
+      <div class="difficulty-wrap" id="aiDifficultySection">
+        <p class="diff-label">AI DIFFICULTY (1P MODE)</p>
+        <div class="diff-btns" id="diffBtns">
+          <button class="diff-btn active" data-diff="easy">EASY</button>
+          <button class="diff-btn" data-diff="medium">MEDIUM</button>
+          <button class="diff-btn" data-diff="hard">HARD</button>
+        </div>
+      </div>
+
+      <div class="music-toggle" id="musicToggle">
+        <span class="music-icon">🎵</span>
+        <span class="music-label">SYNTH MUSIC: OFF</span>
+      </div>
+    </aside>
+
+    <!-- ── Floating Bottom Controls Dock ──────────────── -->
+    <footer id="bottomDock" class="glass-panel">
+      <button class="ctrl-btn btn-start" id="btnStart">
+        <span class="btn-icon">▶</span>START MATCH
+      </button>
+      <button class="ctrl-btn btn-pause" id="btnPause" disabled>
+        <span class="btn-icon">⏸</span>PAUSE
+      </button>
+      <button class="ctrl-btn btn-restart" id="btnRestart" disabled>
+        <span class="btn-icon">↺</span>RESTART
+      </button>
+      <button class="ctrl-btn btn-fullscreen" id="btnFullscreen">
+        <span class="btn-icon">⛶</span>FULLSCREEN
+      </button>
+      <button class="ctrl-btn btn-exit" id="btnExit" disabled>
+        <span class="btn-icon">✕</span>EXIT
+      </button>
+    </footer>
+
+  </div><!-- /#app -->
+
+  <!-- ══════════════════════════════════════════════════════
+       OVERLAY SCREENS
+  ═══════════════════════════════════════════════════════ -->
+
+  <!-- Game Over Screen -->
+  <div id="gameOverScreen" class="overlay hidden">
+    <div class="overlay-panel glass-panel">
+      <h2 class="overlay-title" id="gameOverTitle">GAME OVER</h2>
+      <p class="winner-announcement" id="winnerAnnouncement">PLAYER 1 WINS!</p>
+      
+      <div class="scores-summary" id="scoresSummary">
+        <div class="overlay-score">
+          <p id="finalScoreLabel">P1 SCORE</p>
+          <div class="big-score" id="finalScore">0</div>
+        </div>
+        <div class="overlay-score" id="finalScoreP2Wrap">
+          <p id="finalScoreP2Label">P2 SCORE</p>
+          <div class="big-score neon-pink" id="finalScoreP2">0</div>
+        </div>
+        <div class="overlay-score" id="finalBestWrap">
+          <p>BEST SCORE</p>
+          <div class="big-score neon-gold" id="finalBest">0</div>
+        </div>
+      </div>
+      
+      <button class="ctrl-btn btn-start" id="btnPlayAgain">▶ PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <!-- Pause Screen -->
+  <div id="pauseScreen" class="overlay hidden">
+    <div class="overlay-panel glass-panel">
+      <h2 class="overlay-title neon-blue">PAUSED</h2>
+      <p class="pause-hint">Press RESUME or Spacebar to continue match</p>
+      <button class="ctrl-btn btn-start" id="btnResume">▶ RESUME</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       SCRIPTS (MediaPipe & Engine)
+  ═══════════════════════════════════════════════════════ -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="script.js"></script>
+</body>
+</html>
